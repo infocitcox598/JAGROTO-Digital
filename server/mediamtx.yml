@@ -1,0 +1,42 @@
+# JAGROTO Digital — MediaMTX configuration
+# Receives WebRTC/WHIP Program Output from the Android/Desktop browser
+# and exposes a local RTSP feed for the FFmpeg relay container.
+
+logLevel: warn
+logDestinations: [stdout]
+
+# REST Control API (internal Docker network only for health checks)
+api: yes
+apiAddress: :9997
+
+# RTSP server (internal Docker network only — do NOT expose 8554 publicly)
+rtsp: yes
+rtspAddress: :8554
+rtspTransports: [tcp]
+
+# Disable unused protocols to shrink attack surface
+rtmp: no
+hls: no
+srt: no
+
+# WebRTC / WHIP ingest endpoint
+webrtc: yes
+webrtcAddress: :8889
+webrtcAllowOrigin: "https://YOUR_STUDIO_DOMAIN"
+webrtcLocalUDPAddress: :8189
+webrtcLocalTCPAddress: :8189
+# Replace with your VPS public IP or domain before going live
+webrtcAdditionalHosts: ["YOUR_VPS_PUBLIC_IP"]
+
+# Add a TURN server here when broadcasting over strict mobile/4G NAT
+# webrtcICEServers2:
+#   - url: turn:turn.YOUR_DOMAIN:3478
+#     username: YOUR_TURN_USERNAME
+#     password: YOUR_TURN_PASSWORD
+
+# Stream path published by JAGROTO Digital browser client:
+# https://relay.YOUR_DOMAIN/jagroto/program/whip
+paths:
+  jagroto/program:
+    source: publisher
+    overridePublisher: yes

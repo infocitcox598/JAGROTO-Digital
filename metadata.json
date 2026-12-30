@@ -1,0 +1,6 @@
+{
+  "name": "JAGROTO Digital",
+  "description": "Professional Live Broadcasting and TV News Production Studio for Bangladeshi digital news media.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

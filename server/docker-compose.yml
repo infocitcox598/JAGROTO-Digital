@@ -1,0 +1,40 @@
+services:
+  mediamtx:
+    image: bluenviron/mediamtx:latest
+    container_name: jagroto-mediamtx
+    restart: unless-stopped
+    volumes:
+      - ./mediamtx.yml:/mediamtx.yml:ro
+    ports:
+      # WHIP / WebRTC HTTP signaling (put behind HTTPS reverse proxy like Caddy or Nginx)
+      - "127.0.0.1:8889:8889"
+      # WebRTC media transport (must be reachable from broadcasters)
+      - "8189:8189/udp"
+      - "8189:8189/tcp"
+    # RTSP (8554) and Control API (9997) stay strictly inside the Docker network
+    networks:
+      - jagroto-net
+
+  jagroto-relay-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: jagroto-relay-api
+    restart: unless-stopped
+    depends_on:
+      - mediamtx
+    env_file:
+      - .env
+    environment:
+      PORT: "8080"
+      MEDIAMTX_RTSP_INPUT_URL: "rtsp://mediamtx:8554/jagroto/program"
+      MEDIAMTX_HEALTH_URL: "http://mediamtx:9997/v3/paths/list"
+    ports:
+      # Expose on localhost only and terminate TLS via Caddy / Nginx
+      - "127.0.0.1:8080:8080"
+    networks:
+      - jagroto-net
+
+networks:
+  jagroto-net:
+    driver: bridge

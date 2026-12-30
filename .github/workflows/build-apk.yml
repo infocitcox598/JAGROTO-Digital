@@ -1,0 +1,130 @@
+name: Build JAGROTO Digital Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    name: Build Debug APK (No Computer Required)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install web dependencies & build dist/
+        run: |
+          npm install
+          npm run build
+
+      - name: Setup Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK 35 & Build Tools
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Setup Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Assemble standalone Android project
+        run: |
+          set -e
+          rm -rf android-build
+          mkdir -p android-build/app/src/main/java/com/jagrotodigital/studio
+          mkdir -p android-build/app/src/main/assets
+          mkdir -p android-build/app/src/main/res/values
+          mkdir -p android-build/app/src/main/res/mipmap-xxxhdpi
+
+          # Copy built React web studio directly to assets/ root
+          cp -r dist/* android-build/app/src/main/assets/
+
+          # Copy native Kotlin & Manifest files
+          cp android-app/AndroidManifest.xml android-build/app/src/main/AndroidManifest.xml
+          cp android-app/MainActivity.kt android-build/app/src/main/java/com/jagrotodigital/studio/MainActivity.kt
+          cp android-app/JagrotoNativeStreamerPlugin.kt android-build/app/src/main/java/com/jagrotodigital/studio/JagrotoNativeStreamerPlugin.kt
+          cp android-app/build.gradle.kts android-build/app/build.gradle.kts
+
+          # Provide launcher icon from PWA assets
+          cp public/pwa-192x192.png android-build/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          cp public/pwa-192x192.png android-build/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png
+
+          # Provide dark broadcast AppTheme referenced by AndroidManifest.xml
+          cat <<'EOF' > android-build/app/src/main/res/values/styles.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+                  <item name="android:windowBackground">#0B1120</item>
+                  <item name="android:statusBarColor">#0B1120</item>
+                  <item name="android:navigationBarColor">#0B1120</item>
+              </style>
+          </resources>
+          EOF
+
+          # Root Gradle configuration with JitPack for RootEncoder
+          cat <<'EOF' > android-build/settings.gradle.kts
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+                  maven { url = uri("https://jitpack.io") }
+              }
+          }
+          rootProject.name = "JAGROTODigital"
+          include(":app")
+          EOF
+
+          cat <<'EOF' > android-build/build.gradle.kts
+          plugins {
+              id("com.android.application") version "8.7.2" apply false
+              id("org.jetbrains.kotlin.android") version "2.0.21" apply false
+          }
+          EOF
+
+          cat <<'EOF' > android-build/gradle.properties
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          android.nonTransitiveRClass=true
+          kotlin.code.style=official
+          EOF
+
+      - name: Compile Debug APK
+        working-directory: android-build
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Upload JAGROTO Digital APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: JAGROTO-Digital-APK
+          path: android-build/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
