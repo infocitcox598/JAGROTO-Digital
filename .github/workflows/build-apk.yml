@@ -19,15 +19,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Install web dependencies & build dist/
         run: |
-          npm install
+          set -e
+          npm install --legacy-peer-deps --no-audit --no-fund
           npm run build
+          test -f dist/index.html
+          echo "Web studio dist/ built successfully"
 
       - name: Setup Java 17 (Temurin)
         uses: actions/setup-java@v4
@@ -40,8 +43,9 @@ jobs:
 
       - name: Install Android SDK 35 & Build Tools
         run: |
+          set -e
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Setup Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
